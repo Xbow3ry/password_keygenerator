@@ -20,7 +20,12 @@ sealed class App {
     static readonly Assembly Executable = Assembly.GetExecutingAssembly();
     readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 8000000 };
     readonly string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Klyuch");
-    readonly string browserProfile;
+    readonly string enginePath;
+    System.Windows.Controls.Grid viewport;
+    System.Windows.Controls.Border preview;
+    Task engineReady;
+    Task<string> initialPassword;
+    int latestRevision;
     Window window;
     WebView2 view;
     CoreWebView2 core;
@@ -62,8 +67,8 @@ sealed class App {
         }
     }
 
-    public App(string browserProfile) {
-        this.browserProfile = browserProfile;
+    public App(string enginePath) {
+        this.enginePath = enginePath;
         vault = new Vault(Path.Combine(data, "vault.dat"));
     }
 
@@ -97,15 +102,30 @@ sealed class App {
         });
         System.Windows.Controls.DockPanel.SetDock(titleArea, System.Windows.Controls.Dock.Top);
         layout.Children.Add(titleArea);
-        layout.Children.Add(view);
+        viewport = new System.Windows.Controls.Grid();
+        view.Visibility = Visibility.Hidden;
+        viewport.Children.Add(view);
+        preview = CreateStartupPreview();
+        viewport.Children.Add(preview);
+        layout.Children.Add(viewport);
         window.Content = layout;
         window.Loaded += async (sender, args) => {
-            try { await StartWebView(); }
+            try {
+                var previewReady = FillStartupPreview();
+                await StartWebView();
+                await previewReady;
+            }
             catch (Exception ex) {
                 MessageBox.Show(window, "Не удалось запустить интерфейс WebView2. " + ex.Message, "Ключ");
                 window.Close();
             }
         };
+        engineReady = Task.Run(() => {
+            using (var source = Asset("generator.exe"))
+            using (var file = new FileStream(enginePath, FileMode.CreateNew))
+                source.CopyTo(file);
+        });
+        initialPassword = GenerateAsync(16);
         try { window.ShowDialog(); }
         finally { view.Dispose(); }
     }
@@ -134,9 +154,64 @@ sealed class App {
         return button;
     }
 
+    System.Windows.Controls.TextBlock previewPassword;
+    System.Windows.Controls.TextBlock previewStatus;
+    System.Windows.Controls.Button previewCopy;
+
+    System.Windows.Controls.Border CreateStartupPreview() {
+        var stack = new System.Windows.Controls.StackPanel { Margin = new Thickness(25) };
+        stack.Children.Add(new System.Windows.Controls.TextBlock {
+            Text = "ПАРОЛЬ", FontSize = 12, Foreground = Brushes.DimGray
+        });
+        previewPassword = new System.Windows.Controls.TextBlock {
+            FontFamily = new FontFamily("Consolas"), FontSize = 31, FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 23, 0, 20)
+        };
+        System.Windows.Automation.AutomationProperties.SetName(previewPassword, "Первый пароль");
+        stack.Children.Add(previewPassword);
+        previewCopy = new System.Windows.Controls.Button {
+            Content = "Копировать", IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(13, 7, 13, 7)
+        };
+        previewCopy.Click += (sender, args) => {
+            try { Clipboard.SetText(previewPassword.Text); previewStatus.Text = "Пароль скопирован"; }
+            catch (ExternalException) { previewStatus.Text = "Буфер занят. Повторите."; }
+        };
+        stack.Children.Add(previewCopy);
+        previewStatus = new System.Windows.Controls.TextBlock {
+            Text = "Загружаю интерфейс…", Margin = new Thickness(0, 13, 0, 0), Foreground = Brushes.DimGray
+        };
+        stack.Children.Add(previewStatus);
+        return new System.Windows.Controls.Border {
+            Child = stack, Background = new SolidColorBrush(Color.FromRgb(246, 245, 242)),
+            BorderBrush = Brushes.White, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(26),
+            Margin = new Thickness(29, 90, 29, 0), VerticalAlignment = VerticalAlignment.Top
+        };
+    }
+
+    async Task FillStartupPreview() {
+        var first = initialPassword;
+        try {
+            previewPassword.Text = await first;
+            previewCopy.IsEnabled = true;
+        } catch (Exception ex) {
+            if (!(ex is IOException || ex is Win32Exception || ex is InvalidOperationException)) throw;
+            previewStatus.Text = "Не удалось создать первый пароль.";
+        }
+    }
+
+    void RevealInterface() {
+        if (preview == null) return;
+        viewport.Children.Remove(preview);
+        preview = null;
+        view.Visibility = Visibility.Visible;
+    }
+
     async Task StartWebView() {
-        var environment = await CoreWebView2Environment.CreateAsync(null, browserProfile);
-        await view.EnsureCoreWebView2Async(environment);
+        var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Path.GetDirectoryName(enginePath), "WebView2"));
+        var options = environment.CreateCoreWebView2ControllerOptions();
+        options.IsInPrivateModeEnabled = true;
+        await view.EnsureCoreWebView2Async(environment, options);
         core = view.CoreWebView2;
         var settings = core.Settings;
         settings.AreDevToolsEnabled = false;
@@ -258,9 +333,15 @@ sealed class App {
             switch (request.action) {
                 case "generate":
                     if (screen != Screen.Generator || request.length < 6 || request.length > 64) return;
-                    password = GeneratePassword(request.length);
+                    latestRevision = request.revision;
+                    var start = initialPassword;
+                    initialPassword = null;
+                    var generated = await (request.length == 16 && start != null ? start : GenerateAsync(request.length));
+                    if (screen != Screen.Generator || latestRevision != request.revision) return;
+                    password = generated;
                     Send(new { kind = "password", value = password, request.revision });
                     Status("");
+                    RevealInterface();
                     return;
                 case "copyPassword":
                     if (screen == Screen.Generator) Copy(password, "Пароль скопирован");
@@ -296,18 +377,14 @@ sealed class App {
             if (!(ex is IOException || ex is Win32Exception || ex is InvalidOperationException ||
                   ex is UnauthorizedAccessException || ex is CryptographicException || ex is COMException)) throw;
             Status("Не удалось выполнить действие.");
+            RevealInterface();
         }
     }
 
-    static string GeneratePassword(int length) {
-        var folder = Path.Combine(Path.GetTempPath(), "Klyuch-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        var engine = Path.Combine(folder, "generator.exe");
-        try {
-            using (var source = Assembly.GetExecutingAssembly().GetManifestResourceStream("generator.exe"))
-            using (var destination = new FileStream(engine, FileMode.CreateNew))
-                source.CopyTo(destination);
-            using (var process = Process.Start(new ProcessStartInfo(engine, "--generate " + length + " standard") {
+    async Task<string> GenerateAsync(int length) {
+        await engineReady.ConfigureAwait(false);
+        return await Task.Run(() => {
+            using (var process = Process.Start(new ProcessStartInfo(enginePath, "--generate " + length + " standard") {
                 UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true
             })) {
                 var value = process.StandardOutput.ReadToEnd().TrimEnd('\r', '\n');
@@ -316,10 +393,7 @@ sealed class App {
                     throw new InvalidOperationException("Не удалось создать пароль.");
                 return value;
             }
-        } finally {
-            File.Delete(engine);
-            Directory.Delete(folder);
-        }
+        }).ConfigureAwait(false);
     }
 
     [STAThread] static void Main() {
@@ -333,7 +407,7 @@ sealed class App {
             using (var output = new FileStream(loader, FileMode.CreateNew)) source.CopyTo(output);
             module = LoadLibrary(loader);
             if (module == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
-            new App(Path.Combine(folder, "WebView2")).Run();
+            new App(Path.Combine(folder, "generator.exe")).Run();
         } catch (Exception ex) { MessageBox.Show(ex.Message, "Ключ"); }
         finally {
             if (module != IntPtr.Zero) FreeLibrary(module);

@@ -67,7 +67,7 @@ function App() {
   }
 
   useEffect(() => {
-    const timer = setTimeout(() => generate(length), 130);
+    const timer = setTimeout(() => generate(length), requested.current === 0 ? 0 : 130);
     return () => clearTimeout(timer);
   }, [generate, length]);
 
