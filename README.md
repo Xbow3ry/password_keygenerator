@@ -22,5 +22,3 @@
 ## Где хранятся записи
 
 Сайт, логин и пароль хранятся в зашифрованном файле `%LOCALAPPDATA%\Klyuch\vault.dat`. Windows DPAPI привязывает расшифровку к твоей учётной записи Windows.
-
-Генератор написан на **Rust** и берёт случайные числа из системного `OsRng`. Интерфейс использует [Liquid Glass](https://github.com/bilalgursen/liquid-glass) и Microsoft Edge WebView2. Новая сборка с Windows Hello рассчитана на Windows 11 x64.
