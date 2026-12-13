@@ -49,6 +49,22 @@ class App {
             Regex.Matches(password, ".{1,16}").Cast<Match>().Select(match => match.Value));
     }
 
+    async System.Threading.Tasks.Task<bool> UnlockVault() {
+        var save = Button("save");
+        var open = Button("vault");
+        save.IsEnabled = open.IsEnabled = false;
+        try {
+            var owner = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+            if (await WindowsHello.Verify(owner)) return window.IsVisible;
+            Text("status").Text = "Подтверждение не получено";
+        } catch (System.Runtime.InteropServices.COMException) {
+            Text("status").Text = "Windows Hello недоступен";
+        } finally {
+            save.IsEnabled = open.IsEnabled = true;
+        }
+        return false;
+    }
+
     void Run() {
         using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("window.xaml"))
             window = (Window)XamlReader.Load(stream);
@@ -57,11 +73,14 @@ class App {
         Button("generate").Click += (sender, args) => Generate();
         Control<Slider>("length").ValueChanged += (sender, args) => Generate();
         Button("copy").Click += (sender, args) => Text("status").Text = VaultUi.Copy(password, "Скопировано");
-        Button("save").Click += (sender, args) => {
+        Button("save").Click += async (sender, args) => {
+            if (!await UnlockVault()) return;
             if (new VaultUi(window, vault).Edit(new Credential { Id = Guid.NewGuid(), Password = password }, true))
                 Text("status").Text = "Сохранено в «Мои пароли»";
         };
-        Button("vault").Click += (sender, args) => new VaultUi(window, vault).Show();
+        Button("vault").Click += async (sender, args) => {
+            if (await UnlockVault()) new VaultUi(window, vault).Show();
+        };
         Generate();
         window.ShowDialog();
     }
@@ -71,5 +90,6 @@ class App {
         catch (Exception ex) { MessageBox.Show(ex.Message, "Ключ"); }
     }
 }
+
 
 
