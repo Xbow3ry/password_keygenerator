@@ -42,7 +42,7 @@ class App {
     void Generate() {
         int length = (int)Control<Slider>("length").Value;
         password = GeneratePassword(length);
-        Text("count").Text = length + " зн.";
+        Text("count").Text = length + " СИМВ.";
         Text("size").Text = length.ToString();
         Text("status").Text = "";
         Text("output").Text = length <= 24 ? password : string.Join("\n",
@@ -70,6 +70,8 @@ class App {
             window = (Window)XamlReader.Load(stream);
         var data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         vault = new Vault(Path.Combine(data, "Klyuch", "vault.dat"));
+        Button("minimize").Click += (sender, args) => SystemCommands.MinimizeWindow(window);
+        Button("close").Click += (sender, args) => SystemCommands.CloseWindow(window);
         Button("generate").Click += (sender, args) => Generate();
         Control<Slider>("length").ValueChanged += (sender, args) => Generate();
         Button("copy").Click += (sender, args) => Text("status").Text = VaultUi.Copy(password, "Скопировано");
@@ -90,6 +92,3 @@ class App {
         catch (Exception ex) { MessageBox.Show(ex.Message, "Ключ"); }
     }
 }
-
-
-
