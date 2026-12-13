@@ -1,0 +1,22 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Ключ — генератор паролей" Width="776" Height="636" MinWidth="590" MinHeight="490" WindowStartupLocation="CenterScreen" Background="#FCFCFA" FontFamily="Segoe UI" Foreground="#191918" UseLayoutRounding="True">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#FCFCFA"/><Setter Property="Foreground" Value="#191918"/><Setter Property="BorderBrush" Value="#CECECA"/><Setter Property="Padding" Value="14,8"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="14"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="surface" CornerRadius="4" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="surface" Property="Opacity" Value=".76"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="surface" Property="Opacity" Value=".55"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="surface" Property="BorderBrush" Value="#555555"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <ScrollViewer VerticalScrollBarVisibility="Auto"><Grid Margin="38,26,38,24"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel LastChildFill="False"><StackPanel Orientation="Horizontal"><Border Background="#191918" Width="28" Height="28" CornerRadius="6"><Path Data="M5,15 L14,6 M10,17 L18,9 M13,18 L19,12" Stroke="White" StrokeThickness="2.8" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform" Width="16" Height="16"/></Border><TextBlock Text="КЛЮЧ" FontWeight="Bold" FontSize="15" Margin="10,0" VerticalAlignment="Center"/></StackPanel><Button DockPanel.Dock="Right" Name="vault" Content="Мои пароли"/></DockPanel>
+  <Grid Grid.Row="1" Margin="0,24,0,19"><TextBlock Text="Ваш пароль." FontFamily="Georgia" FontSize="48" FontStyle="Italic"/></Grid>
+  <Border Grid.Row="2" Background="White" BorderBrush="#D3D3CE" BorderThickness="1" CornerRadius="8" Padding="22,17"><StackPanel>
+   <DockPanel><TextBlock Name="label" Text="СГЕНЕРИРОВАННЫЙ ПАРОЛЬ" FontSize="11" FontWeight="SemiBold" Foreground="#656561"/><TextBlock Name="count" TextAlignment="Right" FontFamily="Consolas" Foreground="#656561"/></DockPanel>
+   <Grid MinHeight="77" Margin="0,5"><Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Name="output" FontFamily="Consolas" FontSize="36" FontWeight="Bold"/></Viewbox></Grid>
+   <Border Height="1" Background="#E6E6E2"/><DockPanel Margin="0,12,0,0" LastChildFill="False"><Button Name="copy" Content="Копировать" Padding="12,5"/><Button DockPanel.Dock="Right" Name="save" Content="Сохранить" Padding="12,5"/></DockPanel>
+  </StackPanel></Border>
+  <StackPanel Grid.Row="3" Margin="0,22,0,0">
+   <Border Height="1" Background="#D9D9D5"/><Grid Margin="0,14,0,17"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Длина" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/><Slider Grid.Column="1" Name="length" Minimum="6" Maximum="64" Value="16" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" Margin="24,0" Foreground="Black"/><TextBlock Grid.Column="2" Name="size" FontFamily="Consolas" FontSize="22" VerticalAlignment="Center"/></Grid>
+  </StackPanel>
+  <DockPanel Grid.Row="4" LastChildFill="False"><Button Name="generate" Content="Сгенерировать снова   ↗" Background="#191918" BorderBrush="#191918" Foreground="White" Padding="20,12" FontWeight="SemiBold"/><TextBlock Name="status" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="#565652"/></DockPanel>
+ </Grid></ScrollViewer>
+</Window>
+
