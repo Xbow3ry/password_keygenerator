@@ -1,5 +1,5 @@
 using System;
-using System.Security.Cryptography;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Windows;
@@ -17,20 +17,26 @@ class App {
     TextBlock Text(string id) { return Control<TextBlock>(id); }
 
     static string GeneratePassword(int length) {
-        const string alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*_-+=";
-        var candidate = new char[length];
-        var sample = new byte[1];
-        int limit = 256 - 256 % alphabet.Length;
-        using (var rng = RandomNumberGenerator.Create()) {
-            do {
-                for (int index = 0; index < length; index++) {
-                    do { rng.GetBytes(sample); } while (sample[0] >= limit);
-                    candidate[index] = alphabet[sample[0] % alphabet.Length];
-                }
-            } while (!candidate.Any(char.IsLower) || !candidate.Any(char.IsUpper) ||
-                     !candidate.Any(char.IsDigit) || !candidate.Any(symbol => !char.IsLetterOrDigit(symbol)));
+        var folder = Path.Combine(Path.GetTempPath(), "Klyuch-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var engine = Path.Combine(folder, "generator.exe");
+        try {
+            using (var source = Assembly.GetExecutingAssembly().GetManifestResourceStream("generator.exe"))
+            using (var destination = new FileStream(engine, FileMode.CreateNew))
+                source.CopyTo(destination);
+            using (var process = Process.Start(new ProcessStartInfo(engine, "--generate " + length + " standard") {
+                UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true
+            })) {
+                var value = process.StandardOutput.ReadToEnd().TrimEnd('\r', '\n');
+                process.WaitForExit();
+                if (process.ExitCode != 0 || value.Length != length)
+                    throw new InvalidOperationException("Не удалось создать пароль.");
+                return value;
+            }
+        } finally {
+            File.Delete(engine);
+            Directory.Delete(folder);
         }
-        return new string(candidate);
     }
 
     void Generate() {
@@ -65,4 +71,5 @@ class App {
         catch (Exception ex) { MessageBox.Show(ex.Message, "Ключ"); }
     }
 }
+
 
