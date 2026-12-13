@@ -27,9 +27,8 @@ sealed class VaultUi {
 
     static StackPanel Header(string title) {
         var panel = new StackPanel { Margin = new Thickness(30, 22, 30, 22) };
-        var heading = Label(title, 36);
-        heading.FontFamily = new FontFamily("Georgia");
-        heading.FontStyle = FontStyles.Italic;
+        var heading = Label(title, 28);
+        heading.FontWeight = FontWeights.SemiBold;
         heading.Margin = new Thickness(0, 0, 0, 18);
         panel.Children.Add(heading);
         return panel;
@@ -37,14 +36,16 @@ sealed class VaultUi {
 
     static Button ActionButton(string title, RoutedEventHandler action, bool primary = false) {
         var button = new Button { Content = title, Margin = new Thickness(0, 0, 8, 0) };
-        if (primary) { button.Background = Brushes.Black; button.Foreground = Brushes.White; }
+        if (primary) { button.Background = new SolidColorBrush(Color.FromRgb(12, 12, 13)); button.Foreground = new SolidColorBrush(Color.FromRgb(251, 251, 249)); }
         button.Click += action;
         return button;
     }
 
     static void Field(Panel panel, string title, Control field) {
         panel.Children.Add(Label(title, 13));
-        field.FontSize = 16;
+        field.FontSize = 15;
+        field.Background = new SolidColorBrush(Color.FromRgb(251, 251, 249));
+        field.BorderBrush = new SolidColorBrush(Color.FromRgb(133, 133, 138));
         field.Padding = new Thickness(8, 5, 8, 5);
         field.Margin = new Thickness(0, 3, 0, 12);
         panel.Children.Add(field);
@@ -159,4 +160,3 @@ sealed class VaultUi {
         dialog.ShowDialog();
     }
 }
-
